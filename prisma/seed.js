@@ -1,74 +1,46 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { seedCategories } from './categories.js';
 
 const prisma = new PrismaClient();
 
+// Idempotent: safe to run on a database that already has users and data.
 async function main() {
   console.log('Seeding database...');
 
-  // ── Clean up ───────────────────────────────────────────────────────────────
-  await prisma.notification.deleteMany();
-  await prisma.refundImage.deleteMany();
-  await prisma.refundRequest.deleteMany();
-  await prisma.paymentProof.deleteMany();
-  await prisma.orderItem.deleteMany();
-  await prisma.order.deleteMany();
-  await prisma.cartItem.deleteMany();
-  await prisma.cart.deleteMany();
-  await prisma.productVariant.deleteMany();
-  await prisma.product.deleteMany();
-  await prisma.category.deleteMany();
-  await prisma.address.deleteMany();
-  await prisma.user.deleteMany();
-  await prisma.voucher.deleteMany();
-  await prisma.memberSetting.deleteMany();
-  await prisma.whatsappSetting.deleteMany();
-  await prisma.portfolio.deleteMany();
+  const categories = await seedCategories(prisma);
+  console.log(`Categories: ${categories}`);
 
-  // ── Admin user ─────────────────────────────────────────────────────────────
-  const password = 'spillthebill123';
-  const hash = await bcrypt.hash(password, 12);
-
-  await prisma.user.create({
-    data: {
-      email: 'spillthebillteam@gmail.com',
-      password: hash,
-      name: 'Spill the Bill',
-      phone: '6281234567890',
-      role: 'ADMIN',
-    },
+  await prisma.platformSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+  await prisma.memberSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+  await prisma.whatsappSetting.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1, phoneNumber: '', defaultMessage: 'Hi Spill the Bill! I have a question.', isActive: false },
   });
 
-  console.log('Created admin user');
+  const admin = await prisma.user.findFirst({ where: { role: 'ADMIN' } });
+  if (!admin) {
+    const password = process.env.SEED_ADMIN_PASSWORD;
+    if (!password) {
+      console.log('No admin yet — set SEED_ADMIN_PASSWORD (and optionally SEED_ADMIN_EMAIL) and re-run to create one.');
+    } else {
+      const email = process.env.SEED_ADMIN_EMAIL || 'spillthebillteam@gmail.com';
+      await prisma.user.create({
+        data: {
+          email,
+          username: 'spillthebill',
+          password: await bcrypt.hash(password, 12),
+          name: 'Spill the Bill',
+          role: 'ADMIN',
+          isVerified: true,
+        },
+      });
+      console.log(`Created superadmin ${email}`);
+    }
+  }
 
-  // ── Member settings ────────────────────────────────────────────────────────
-  await prisma.memberSetting.create({
-    data: {
-      id: 1,
-      minMonthlyAmount: 500000,
-      hasFreeShipping: true,
-      renewalPeriodDays: 180,
-    },
-  });
-
-  console.log('Created member settings');
-
-  // ── WhatsApp settings ──────────────────────────────────────────────────────
-  await prisma.whatsappSetting.create({
-    data: {
-      id: 1,
-      phoneNumber: '6281234567890',
-      defaultMessage: 'Halo Spill the Bill! Saya ingin bertanya tentang produk/pesanan saya.',
-      isActive: true,
-    },
-  });
-
-  console.log('Created WhatsApp settings');
-
-  console.log('\nSeeding complete!');
-  console.log('\n── Credentials ─────────────────────────────');
-  console.log(`Admin : spillthebillteam@gmail.com / ${password}`);
-  console.log('────────────────────────────────────────────');
+  console.log('Seeding complete');
 }
 
 main()
@@ -76,6 +48,4 @@ main()
     console.error('Seed error:', e);
     process.exit(1);
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  .finally(() => prisma.$disconnect());

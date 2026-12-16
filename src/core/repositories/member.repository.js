@@ -60,8 +60,8 @@ export const makeMemberRepository = ({ prisma }) => {
     const result = await prisma.order.aggregate({
       _sum: { total: true },
       where: {
-        userId,
-        status: { in: ['PAYMENT_APPROVED', 'PROCESSING', 'SHIPPED', 'DELIVERED'] },
+        buyerId: userId,
+        status: { in: ['PAID', 'ACCEPTED', 'SHIPPED', 'DELIVERED', 'COMPLETED'] },
         createdAt: { gte: since },
       },
     });

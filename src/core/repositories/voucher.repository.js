@@ -35,6 +35,13 @@ export const makeVoucherRepository = ({ prisma }) => {
     });
   };
 
+  const decrementUsed = async (code) => {
+    return prisma.voucher.updateMany({
+      where: { code, usedCount: { gt: 0 } },
+      data: { usedCount: { decrement: 1 } },
+    });
+  };
+
   const recordUsage = async (voucherId, orderId, userId) => {
     return prisma.voucherUsage.create({ data: { voucherId, orderId, userId } });
   };
@@ -58,5 +65,5 @@ export const makeVoucherRepository = ({ prisma }) => {
     });
   };
 
-  return { findAll, findByCode, findById, create, update, remove, incrementUsed, recordUsage, getUsage };
+  return { findAll, findByCode, findById, create, update, remove, incrementUsed, decrementUsed, recordUsage, getUsage };
 };

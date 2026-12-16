@@ -18,9 +18,17 @@ export const makeUserRepository = ({ prisma }) => {
         memberExpiry: true,
         memberPeriodStart: true,
         createdAt: true,
+        username: true,
+        usernameChangedAt: true,
+        avatarUrl: true,
+        isSuspended: true,
+        sellerActivatedAt: true,
+        shippingCouriers: true,
       },
     });
   };
+
+  const findByUsername = (username) => prisma.user.findUnique({ where: { username } });
 
   const create = async (data) => {
     return prisma.user.create({ data });
@@ -39,22 +47,21 @@ export const makeUserRepository = ({ prisma }) => {
         memberSince: true,
         memberExpiry: true,
         createdAt: true,
-        orders: {
+        username: true,
+        avatarUrl: true,
+        isSuspended: true,
+        suspendedReason: true,
+        sellerActivatedAt: true,
+        purchases: {
           orderBy: { createdAt: 'desc' },
           take: 20,
-          select: {
-            id: true,
-            status: true,
-            total: true,
-            createdAt: true,
-            items: { select: { quantity: true, price: true, product: { select: { name: true } } } },
-          },
+          select: { id: true, code: true, status: true, total: true, createdAt: true },
         },
         addresses: {
           orderBy: { isDefault: 'desc' },
           select: { id: true, label: true, city: true, province: true, isDefault: true },
         },
-        _count: { select: { orders: true } },
+        _count: { select: { purchases: true, sales: true, products: true } },
       },
     });
   };
@@ -67,6 +74,7 @@ export const makeUserRepository = ({ prisma }) => {
             { name: { contains: search } },
             { email: { contains: search } },
             { phone: { contains: search } },
+            { username: { contains: search.toLowerCase() } },
           ],
         }
       : {};
@@ -86,6 +94,9 @@ export const makeUserRepository = ({ prisma }) => {
           memberSince: true,
           memberExpiry: true,
           createdAt: true,
+          username: true,
+          isSuspended: true,
+          sellerActivatedAt: true,
         },
         orderBy: { createdAt: 'desc' },
       }),
@@ -106,8 +117,8 @@ export const makeUserRepository = ({ prisma }) => {
     return prisma.user.findMany({
       where: { isMember: true },
       include: {
-        orders: {
-          where: { status: 'DELIVERED' },
+        purchases: {
+          where: { status: 'COMPLETED' },
           select: { total: true, createdAt: true },
         },
       },
@@ -128,11 +139,11 @@ export const makeUserRepository = ({ prisma }) => {
     return prisma.user.findMany({
       where: {
         isMember: false,
-        orders: { some: { status: 'DELIVERED', createdAt: { gte: startOfMonth } } },
+        purchases: { some: { status: 'COMPLETED', createdAt: { gte: startOfMonth } } },
       },
       include: {
-        orders: {
-          where: { status: 'DELIVERED', createdAt: { gte: startOfMonth } },
+        purchases: {
+          where: { status: 'COMPLETED', createdAt: { gte: startOfMonth } },
           select: { total: true },
         },
       },
@@ -142,18 +153,18 @@ export const makeUserRepository = ({ prisma }) => {
   const findUsersWithOrders = async (startOfMonth) => {
     return prisma.user.findMany({
       where: {
-        orders: {
+        purchases: {
           some: {
-            status: { in: ['PAYMENT_APPROVED', 'PROCESSING', 'SHIPPED', 'DELIVERED'] },
+            status: { in: ['PAID', 'ACCEPTED', 'SHIPPED', 'DELIVERED', 'COMPLETED'] },
             createdAt: { gte: startOfMonth },
           },
         },
       },
       select: {
         id: true, isMember: true, memberSince: true,
-        orders: {
+        purchases: {
           where: {
-            status: { in: ['PAYMENT_APPROVED', 'PROCESSING', 'SHIPPED', 'DELIVERED'] },
+            status: { in: ['PAID', 'ACCEPTED', 'SHIPPED', 'DELIVERED', 'COMPLETED'] },
             createdAt: { gte: startOfMonth },
           },
           select: { total: true },
@@ -177,6 +188,7 @@ export const makeUserRepository = ({ prisma }) => {
   return {
     findByEmail,
     findById,
+    findByUsername,
     findDetailById,
     create,
     findAll,

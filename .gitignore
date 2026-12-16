@@ -42,3 +42,6 @@ logs/
 # Local docs
 docs/
 
+
+# Local DB backups
+backups/

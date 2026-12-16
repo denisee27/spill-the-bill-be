@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { config } from '../../config/index.js';
+import { normalizeCityName, parcelOptions } from '../domain/shipping.js';
 
 // RajaOngkir API V2 — base URL moved to rajaongkir.komerce.id
 const BASE_URL = 'https://rajaongkir.komerce.id/api/v1';
@@ -30,7 +31,21 @@ const withRetry = async (fn, maxRetries = 2, delayMs = 1000) => {
   throw lastErr;
 };
 
-export const makeShippingService = () => {
+const COST_TTL_MS = 12 * 60 * 60 * 1000; // rates rarely change within a day
+const DEST_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export const makeShippingService = ({ prisma, logger } = {}) => {
+  const cached = async (key, ttlMs, fn) => {
+    if (!prisma) return fn();
+    const hit = await prisma.apiCache.findUnique({ where: { key } }).catch(() => null);
+    if (hit && hit.expiresAt > new Date()) return hit.value;
+    const value = await fn();
+    await prisma.apiCache
+      .upsert({ where: { key }, update: { value, expiresAt: new Date(Date.now() + ttlMs) }, create: { key, value, expiresAt: new Date(Date.now() + ttlMs) } })
+      .catch(() => {});
+    return value;
+  };
+
   /**
    * Search subdistrict by city/area name.
    * Returns array of { id, label, province_name, city_name, district_name, subdistrict_name, zip_code }
@@ -49,14 +64,17 @@ export const makeShippingService = () => {
    * Tries to match city_name first, then broader label match.
    */
   const resolveSubdistrictId = async (cityName) => {
-    const q = cityName.trim();
-    const results = await searchDestination(q, 20);
-    if (!results.length) throw new Error(`Destination not found: ${cityName}`);
+    const q = normalizeCityName(cityName) || String(cityName).trim();
+    // v2: v1 keys were cached from un-normalised searches and may point at the wrong city.
+    return cached(`dest:v2:${q.toLowerCase()}`, DEST_TTL_MS, () => resolveSubdistrictIdUncached(q));
+  };
 
-    // Prefer a result whose city_name matches the query
-    const byCity = results.find(
-      (r) => r.city_name?.toLowerCase() === q.toLowerCase()
-    );
+  const resolveSubdistrictIdUncached = async (q) => {
+    const results = await searchDestination(q, 20);
+    if (!results.length) throw new Error(`Destination not found: ${q}`);
+
+    // Prefer a result whose city_name matches the (prefix-free) query
+    const byCity = results.find((r) => normalizeCityName(r.city_name).toLowerCase() === q.toLowerCase());
     // Fallback to first result
     return (byCity ?? results[0]).id;
   };
@@ -106,5 +124,44 @@ export const makeShippingService = () => {
     });
   };
 
-  return { getCost, getCostByCityName, searchDestination, resolveSubdistrictId };
+  /**
+   * Courier options for one parcel, cached. Returns
+   * [{ code, name, service, description, cost, etd }] with cost > 0.
+   */
+  const quote = async ({ originCity, destinationCity, weightGrams, couriers }) => {
+    const list = [...new Set(couriers)].sort();
+    if (!list.length) return [];
+    const key = `cost:v2:${normalizeCityName(originCity).toLowerCase()}|${normalizeCityName(destinationCity).toLowerCase()}|${weightGrams}|${list.join(':')}`;
+    const rows = await cached(key, COST_TTL_MS, () => getCostByCityName({ originCity, destinationCity, weight: weightGrams, couriers: list.join(':') }));
+    return parcelOptions(
+      (rows ?? [])
+        .filter((r) => Number(r.cost) > 0 && list.includes(String(r.code).toLowerCase()))
+        .map((r) => ({ code: String(r.code).toLowerCase(), name: r.name, service: r.service, description: r.description, cost: Math.round(Number(r.cost)), etd: r.etd ?? '' }))
+    );
+  };
+
+  /**
+   * Waybill tracking. Returns { delivered, status, deliveredAt, history } or
+   * null when the courier has no data yet. Uses one API hit — callers batch it.
+   */
+  const track = async ({ courier, awb }) => {
+    const res = await withRetry(() => rajaongkir.post('/track/waybill', null, { params: { awb, courier } }), 1);
+    const d = res.data?.data;
+    if (!d) return null;
+    const status = d.delivery_status?.status ?? d.summary?.status ?? null;
+    const delivered = d.delivered === true || /DELIVERED/i.test(String(status ?? ''));
+    let deliveredAt = null;
+    if (delivered && d.delivery_status?.pod_date) {
+      const t = new Date(`${d.delivery_status.pod_date}T${(d.delivery_status.pod_time || '00:00').slice(0, 5)}:00+07:00`);
+      deliveredAt = Number.isNaN(t.getTime()) ? null : t;
+    }
+    const history = (d.manifest ?? []).slice(0, 30).map((m) => ({
+      at: m.manifest_date ? `${m.manifest_date} ${m.manifest_time ?? ''}`.trim() : null,
+      description: m.manifest_description ?? '',
+      city: m.city_name ?? '',
+    }));
+    return { delivered, status, deliveredAt, history, receiver: d.delivery_status?.pod_receiver ?? null };
+  };
+
+  return { getCost, getCostByCityName, searchDestination, resolveSubdistrictId, quote, track };
 };

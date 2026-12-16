@@ -8,3 +8,10 @@ export async function saveToLocal(buffer, key) {
   await fs.writeFile(fullPath, buffer);
   return key; // relative key — imageUrl(key) → /uploads/key served by nginx
 }
+
+export async function deleteFromLocal(key) {
+  const root = path.resolve(config.UPLOAD_DIR);
+  const fullPath = path.resolve(root, key);
+  if (!fullPath.startsWith(root + path.sep)) return; // never leave the upload dir
+  await fs.unlink(fullPath).catch(() => {});
+}

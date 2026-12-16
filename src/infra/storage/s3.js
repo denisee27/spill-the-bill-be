@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 
 const s3 = new S3Client({
   region: process.env.AWS_REGION,
@@ -23,4 +23,10 @@ export async function uploadToS3(buffer, key, contentType) {
     })
   );
   return `${ENDPOINT}/${BUCKET}/${key}`;
+}
+
+export async function deleteFromS3(url) {
+  const prefix = `${ENDPOINT}/${BUCKET}/`;
+  if (!url.startsWith(prefix)) return;
+  await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: url.slice(prefix.length) }));
 }

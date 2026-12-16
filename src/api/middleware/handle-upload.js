@@ -47,6 +47,8 @@ async function addWatermark(imageBuffer) {
     .toBuffer();
 }
 
+const NO_WATERMARK_FIELDS = ['paymentProof', 'proof', 'refundImages', 'refundImage', 'avatar', 'photo'];
+
 const processFile = async (file) => {
   if (!file?.buffer) return;
 
@@ -63,8 +65,9 @@ const processFile = async (file) => {
       .resize({ width: 1920, withoutEnlargement: true })
       .webp({ quality: 90 })
       .toBuffer();
-    const withWatermark = await addWatermark(compressed);
-    const url = await saveFile(withWatermark, key, 'image/webp');
+    const shouldWatermark = !NO_WATERMARK_FIELDS.includes(file.fieldname);
+    const processed = shouldWatermark ? await addWatermark(compressed) : compressed;
+    const url = await saveFile(processed, key, 'image/webp');
     file.filename = url;
   }
 };

@@ -1,3 +1,6 @@
+// LEGACY: used only by the jastip events module (FEATURE_JASTIP, off by default).
+// It predates the marketplace schema (variants/images JSON were removed) and must be
+// adapted before jastip is switched back on.
 export const makeProductRepository = ({ prisma }) => {
   const findAll = async ({ type, categoryId, categoryIds, search, minPrice, maxPrice, condition, inStock, isFeatured, isSoldOut, sortBy, page = 1, limit = 20, status, adminMode = false } = {}) => {
     const pageNum = parseInt(page, 10) || 1;
@@ -44,7 +47,7 @@ export const makeProductRepository = ({ prisma }) => {
         where,
         skip,
         take: limitNum,
-        include: { variants: true, category: true, origin: true },
+        include: { variants: true, category: true, origin: true, _count: { select: { reviews: true } } },
         orderBy,
       }),
       prisma.product.count({ where }),
@@ -56,7 +59,7 @@ export const makeProductRepository = ({ prisma }) => {
   const findFeatured = async () => {
     return prisma.product.findMany({
       where: { isFeatured: true, status: 'ACTIVE' },
-      include: { variants: true, category: true, origin: true },
+      include: { variants: true, category: true, origin: true, _count: { select: { reviews: true } } },
     });
   };
 

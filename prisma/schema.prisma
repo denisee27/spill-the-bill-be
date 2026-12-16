@@ -8,257 +8,6 @@ generator client {
   provider = "prisma-client-js"
 }
 
-model User {
-  id            String    @id @default(uuid())
-  email         String    @unique
-  password      String
-  name          String
-  phone         String?
-  role          String    @default("USER")
-  isVerified    Boolean   @default(false)
-  isMember          Boolean   @default(false)
-  memberSince       DateTime?
-  memberExpiry      DateTime?
-  memberPeriodStart DateTime?
-  createdAt     DateTime  @default(now())
-
-  addresses     Address[]
-  cart          Cart?
-  orders        Order[]
-  notifications Notification[]
-  voucherUsages VoucherUsage[]
-  favorites     Favorite[]
-  reviews       Review[]
-}
-
-model Address {
-  id            String   @id @default(uuid())
-  userId        String
-  label         String
-  recipientName String
-  phone         String
-  street        String
-  city          String
-  province      String
-  postalCode    String?
-  isDefault     Boolean  @default(false)
-  provinceCode  String?  @db.Char(2)
-  regencyCode   String?  @db.Char(4)
-  districtCode  String?  @db.Char(6)
-  villageCode   String?  @db.Char(10)
-
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  orders        Order[]
-}
-
-model ProductType {
-  id        String   @id @default(uuid())
-  name      String
-  slug      String   @unique
-  color     String   @default("#6b7280")
-  isActive  Boolean  @default(true)
-  order     Int      @default(0)
-  createdAt DateTime @default(now())
-
-  @@map("product_types")
-}
-
-model Category {
-  id          String    @id @default(uuid())
-  name        String
-  slug        String    @unique
-  description String?
-  imageUrl    String?
-  type        String    @default("ALL")
-
-  products    Product[]
-}
-
-model Origin {
-  id           String    @id @default(uuid())
-  label        String
-  address      String
-  city         String
-  province     String
-  provinceCode String?   @db.Char(2)
-  regencyCode  String?   @db.Char(4)
-  districtCode String?   @db.Char(6)
-  villageCode  String?   @db.Char(10)
-  createdAt    DateTime  @default(now())
-
-  products     Product[]
-}
-
-model Product {
-  id            String    @id @default(uuid())
-  name          String
-  slug          String    @unique
-  description   String?
-  type          String
-  categoryId    String?
-  originalPrice Float?
-  price         Float
-  fee           Float     @default(0)
-  stock         Int       @default(0)
-  images        String    @default("[]")
-  status        String    @default("DRAFT")
-  isFeatured    Boolean   @default(false)
-  isSoldOut     Boolean   @default(false)
-  freeShipping  Boolean   @default(false)
-  memberOnly    Boolean   @default(false)
-  originId      String?
-  condition     String?   @default("New")
-  weight        Float     @default(0)
-  viewCount     Int       @default(0)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  category      Category? @relation(fields: [categoryId], references: [id])
-  origin        Origin?   @relation(fields: [originId], references: [id])
-  variants      ProductVariant[]
-  cartItems     CartItem[]
-  orderItems    OrderItem[]
-  eventProducts EventProduct[]
-  favorites     Favorite[]
-  reviews       Review[]
-  views         ProductView[]
-}
-
-model ProductVariant {
-  id            String  @id @default(uuid())
-  productId     String
-  name          String
-  price         Float
-  fee           Float   @default(0)
-  originalPrice Float?
-  stock         Int     @default(0)
-  imageUrl      String?
-
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  cartItems CartItem[]
-  orderItems OrderItem[]
-
-  @@index([productId])
-}
-
-model Cart {
-  id     String     @id @default(uuid())
-  userId String     @unique
-
-  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items  CartItem[]
-}
-
-model CartItem {
-  id        String          @id @default(uuid())
-  cartId    String
-  productId String
-  variantId String?
-  quantity  Int             @default(1)
-
-  cart      Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  product   Product         @relation(fields: [productId], references: [id])
-  variant   ProductVariant? @relation(fields: [variantId], references: [id])
-
-  @@index([cartId])
-}
-
-model Order {
-  id                   String    @id @default(uuid())
-  userId               String
-  addressId            String?
-  status               String    @default("PENDING_PAYMENT")
-  subtotal             Float
-  shippingFee          Float     @default(0)
-  discountAmount       Float     @default(0)
-  total                Float
-  voucherCode          String?
-  courierService       String?
-  notes                String?
-  rejectionNotes       String?
-  deliveryProofImages   String    @default("[]")
-  deliveryNotes         String?
-  estimatedDeliveryDate DateTime?
-  expiresAt             DateTime?
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
-
-  user           User                 @relation(fields: [userId], references: [id])
-  address        Address?             @relation(fields: [addressId], references: [id])
-  items          OrderItem[]
-  paymentProofs  PaymentProof[]
-  refundRequest  RefundRequest?
-  refundDetail   RefundDetail?
-  voucherUsage   VoucherUsage?
-  statusHistory  OrderStatusHistory[]
-
-  @@index([userId])
-  @@index([status])
-  @@index([createdAt])
-}
-
-model OrderItem {
-  id          String          @id @default(uuid())
-  orderId     String
-  productId   String?
-  variantId   String?
-  productName String
-  variantName String?
-  price       Float
-  quantity    Int
-
-  order       Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product     Product?        @relation(fields: [productId], references: [id])
-  variant     ProductVariant? @relation(fields: [variantId], references: [id])
-
-  @@index([orderId])
-}
-
-model PaymentProof {
-  id        String   @id @default(uuid())
-  orderId   String
-  imageUrl  String
-  createdAt DateTime @default(now())
-
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-}
-
-model RefundRequest {
-  id              String        @id @default(uuid())
-  orderId         String        @unique
-  reason          String
-  status          String        @default("PENDING")
-  adminNotes      String?
-  adminProofImages String       @default("[]")
-  createdAt       DateTime      @default(now())
-
-  order     Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  images    RefundImage[]
-}
-
-model RefundImage {
-  id              String        @id @default(uuid())
-  refundRequestId String
-  imageUrl        String
-
-  refundRequest   RefundRequest @relation(fields: [refundRequestId], references: [id], onDelete: Cascade)
-}
-
-model RefundDetail {
-  id              String   @id @default(uuid())
-  orderId         String   @unique
-  method          String
-  bankName        String?
-  accountNumber   String?
-  accountName     String?
-  ewalletPlatform String?
-  ewalletNumber   String?
-  ewalletName     String?
-  createdAt       DateTime @default(now())
-
-  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-}
-
 model Voucher {
   id             String         @id @default(uuid())
   code           String         @unique
@@ -273,23 +22,11 @@ model Voucher {
   usages         VoucherUsage[]
 }
 
-model VoucherUsage {
-  id        String   @id @default(uuid())
-  voucherId String
-  orderId   String   @unique
-  userId    String
-  usedAt    DateTime @default(now())
-
-  voucher   Voucher  @relation(fields: [voucherId], references: [id], onDelete: Cascade)
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id])
-}
-
 model MemberSetting {
-  id                    Int     @id @default(1)
-  minMonthlyAmount      Float   @default(500000)
-  hasFreeShipping       Boolean @default(true)
-  renewalPeriodDays     Int     @default(180)
+  id                Int     @id @default(1)
+  minMonthlyAmount  Float   @default(500000)
+  hasFreeShipping   Boolean @default(true)
+  renewalPeriodDays Int     @default(180)
 }
 
 model WhatsappSetting {
@@ -309,17 +46,6 @@ model Portfolio {
   createdAt   DateTime @default(now())
 }
 
-model Notification {
-  id        String   @id @default(uuid())
-  userId    String
-  title     String
-  message   String
-  isRead    Boolean  @default(false)
-  createdAt DateTime @default(now())
-
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
 model Event {
   id          String    @id @default(uuid())
   name        String
@@ -332,15 +58,15 @@ model Event {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  products    EventProduct[]
+  products EventProduct[]
 }
 
 model EventProduct {
   eventId   String
   productId String
 
-  event     Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@id([eventId, productId])
 }
@@ -351,27 +77,10 @@ model Favorite {
   productId String
   createdAt DateTime @default(now())
 
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([userId, productId])
-}
-
-model Review {
-  id        String   @id @default(uuid())
-  userId    String
-  productId String
-  rating    Int
-  comment   String?
-  media     String   @default("[]")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, productId])
-  @@index([productId])
 }
 
 model ProductView {
@@ -380,7 +89,7 @@ model ProductView {
   productId String
   viewedAt  DateTime @default(now())
 
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 // Indonesian Administrative Region tables (read-only seed data)
@@ -425,14 +134,602 @@ model OtpCode {
   @@index([email])
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Marketplace (see docs/marketplace-plan.md). Money is stored as integer Rupiah.
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  password          String
+  name              String
+  username          String    @unique
+  usernameChangedAt DateTime?
+  avatarUrl         String?
+  phone             String?
+  role              String    @default("USER") // USER | ADMIN (superadmin)
+  isVerified        Boolean   @default(false)
+  isSuspended       Boolean   @default(false)
+  suspendedReason   String?
+  sellerActivatedAt DateTime?
+  shippingCouriers  String[]  @default([])
+  // Legacy membership (feature flag FEATURE_MEMBERSHIP)
+  isMember          Boolean   @default(false)
+  memberSince       DateTime?
+  memberExpiry      DateTime?
+  memberPeriodStart DateTime?
+  createdAt         DateTime  @default(now())
+
+  addresses      Address[]
+  payoutAccount  PayoutAccount?
+  cart           Cart?
+  products       Product[]           @relation("SellerProducts")
+  media          ProductMedia[]
+  purchases      Order[]             @relation("BuyerOrders")
+  sales          Order[]             @relation("SellerOrders")
+  checkouts      Checkout[]
+  offersMade     Offer[]             @relation("OfferBuyer")
+  offersReceived Offer[]             @relation("OfferSeller")
+  notifications  Notification[]
+  voucherUsages  VoucherUsage[]
+  favorites      Favorite[]
+  productReviews ProductReview[]     @relation("ProductReviewBuyer")
+  sellerReviews  SellerReview[]      @relation("SellerReviewSeller")
+  reviewsWritten SellerReview[]      @relation("SellerReviewBuyer")
+  walletEntries  WalletTransaction[]
+  withdrawals    Withdrawal[]
+  reports        ListingReport[]
+
+  @@index([createdAt])
+}
+
+model Address {
+  id              String  @id @default(uuid())
+  userId          String
+  label           String
+  recipientName   String
+  phone           String
+  street          String
+  city            String
+  province        String
+  postalCode      String?
+  isDefault       Boolean @default(false) // default delivery address
+  isDefaultPickup Boolean @default(false) // default ship-from address (sellers)
+  provinceCode    String? @db.Char(2)
+  regencyCode     String? @db.Char(4)
+  districtCode    String? @db.Char(6)
+  villageCode     String? @db.Char(10)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PayoutAccount {
+  id            String    @id @default(uuid())
+  userId        String    @unique
+  bankName      String
+  accountNumber String
+  accountHolder String
+  confirmedAt   DateTime  @default(now())
+  // Withdrawals are blocked until this time after the account changes.
+  holdUntil     DateTime?
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Category {
+  id          String  @id @default(uuid())
+  name        String
+  slug        String  @unique
+  description String?
+  imageUrl    String?
+  type        String  @default("ALL")
+  parentId    String?
+  sortOrder   Int     @default(0)
+  isActive    Boolean @default(true)
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId])
+}
+
+model Product {
+  id            String   @id @default(uuid())
+  sellerId      String
+  name          String
+  slug          String   @unique
+  description   String
+  categoryId    String
+  brand         String?
+  size          String?
+  condition     String // NEW | LIKE_NEW | GOOD | FAIR
+  price         Int
+  stock         Int      @default(1)
+  status        String   @default("ACTIVE") // ACTIVE | INACTIVE | SOLD_OUT | REMOVED
+  removedReason String?
+  // Flaw disclosure (preloved = no returns, so buyers must know every flaw up front).
+  // hasFlaws null = listed before disclosure existed.
+  hasFlaws      Boolean?
+  flawNotes     String?
+  negotiable    Boolean  @default(false)
+  freeShipping  Boolean  @default(false)
+  weightGrams   Int
+  lengthCm      Int
+  widthCm       Int
+  heightCm      Int
+  soldCount     Int      @default(0)
+  viewCount     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  seller        User            @relation("SellerProducts", fields: [sellerId], references: [id])
+  category      Category        @relation(fields: [categoryId], references: [id])
+  media         ProductMedia[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+  offers        Offer[]
+  eventProducts EventProduct[]
+  favorites     Favorite[]
+  reviews       ProductReview[]
+  views         ProductView[]
+  reports       ListingReport[]
+
+  @@index([sellerId, status])
+  @@index([status, createdAt])
+  @@index([categoryId, status])
+}
+
+model ProductMedia {
+  id          String   @id @default(uuid())
+  ownerId     String
+  productId   String?
+  type        String // IMAGE | VIDEO
+  status      String   @default("READY") // PROCESSING | READY | FAILED
+  url         String?
+  posterUrl   String?
+  sourcePath  String? // raw upload waiting for the transcoder (local disk)
+  width       Int?
+  height      Int?
+  durationSec Float?
+  sizeBytes   Int?
+  sortOrder   Int      @default(0)
+  error       String?
+  createdAt   DateTime @default(now())
+
+  owner   User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([productId, sortOrder])
+  @@index([ownerId, productId])
+  @@index([status, createdAt])
+}
+
+model Cart {
+  id     String @id @default(uuid())
+  userId String @unique
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(uuid())
+  cartId    String
+  productId String
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, productId])
+}
+
+model Offer {
+  id               String    @id @default(uuid())
+  productId        String
+  buyerId          String
+  sellerId         String
+  // PENDING_SELLER | PENDING_BUYER | ACCEPTED | REJECTED | ENDED | EXPIRED | CANCELLED | COMPLETED
+  status           String
+  amount           Int // amount currently on the table
+  listPriceAtStart Int
+  counterCount     Int       @default(0)
+  expiresAt        DateTime? // reply deadline while pending
+  acceptedAt       DateTime?
+  closedAt         DateTime?
+  closeReason      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  product    Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  buyer      User         @relation("OfferBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller     User         @relation("OfferSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  events     OfferEvent[]
+  orderItems OrderItem[]
+
+  @@index([productId, buyerId, status])
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@index([status, expiresAt])
+}
+
+model OfferEvent {
+  id        String   @id @default(uuid())
+  offerId   String
+  actor     String // BUYER | SELLER | SYSTEM
+  action    String // OFFER | COUNTER | ACCEPT | REJECT | END | EXPIRE | CANCEL | PAID
+  amount    Int?
+  note      String?
+  createdAt DateTime @default(now())
+
+  offer Offer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@index([offerId, createdAt])
+}
+
+// Seller-rejection counter per buyer + listing (3 rejections → 24h lock).
+model OfferLimit {
+  buyerId     String
+  productId   String
+  rejectCount Int       @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  @@id([buyerId, productId])
+}
+
+model Checkout {
+  id            String    @id @default(uuid())
+  buyerId       String
+  status        String    @default("PENDING_PAYMENT") // PENDING_PAYMENT | PAID | EXPIRED | CANCELLED
+  itemsTotal    Int
+  shippingTotal Int
+  total         Int
+  expiresAt     DateTime
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  buyer               User                 @relation(fields: [buyerId], references: [id])
+  orders              Order[]
+  paymentTransactions PaymentTransaction[]
+
+  @@index([buyerId, createdAt])
+  @@index([status, expiresAt])
+}
+
+model Order {
+  id                    String    @id @default(uuid())
+  code                  String    @unique
+  checkoutId            String
+  buyerId               String
+  sellerId              String
+  // PENDING_PAYMENT | PAID | ACCEPTED | SHIPPED | DELIVERED | COMPLETED | CANCELLED | REFUNDED
+  status                String    @default("PENDING_PAYMENT")
+  cancelReason          String? // UNPAID | BUYER_CANCELLED | SELLER_CANCELLED | SHIP_DEADLINE | CASE_APPROVED | ADMIN
+  cancelNote            String?
+  itemsSubtotal         Int
+  shippingFee           Int // charged to the buyer (0 when free shipping)
+  shippingCost          Int // courier price quoted at checkout
+  freeShipping          Boolean   @default(false)
+  total                 Int
+  commissionRate        Float
+  commissionAmount      Int
+  sellerEarnings        Int
+  refundedAmount        Int       @default(0)
+  courierCode           String
+  courierName           String
+  courierService        String
+  courierEtd            String?
+  chargeableWeightGrams Int
+  shipToName            String
+  shipToPhone           String
+  shipToAddress         String
+  shipToCity            String
+  shipToProvince        String
+  shipToPostalCode      String?
+  shipFromName          String
+  shipFromPhone         String
+  shipFromAddress       String
+  shipFromCity          String
+  shipFromProvince      String
+  shipFromPostalCode    String?
+  buyerNote             String?
+  trackingNumber        String?
+  trackingStatus        String?
+  trackingData          Json?
+  trackingCheckedAt     DateTime?
+  paidAt                DateTime?
+  acceptedAt            DateTime?
+  shipDeadline          DateTime?
+  shipRemindersSent     Int       @default(0)
+  shippedAt             DateTime?
+  deliveredAt           DateTime?
+  autoCompleteAt        DateTime?
+  completionExtended    Boolean   @default(false)
+  completedAt           DateTime?
+  releasedAt            DateTime?
+  cancelledAt           DateTime?
+  refundedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  checkout       Checkout             @relation(fields: [checkoutId], references: [id])
+  buyer          User                 @relation("BuyerOrders", fields: [buyerId], references: [id])
+  seller         User                 @relation("SellerOrders", fields: [sellerId], references: [id])
+  items          OrderItem[]
+  statusHistory  OrderStatusHistory[]
+  cases          Case[]
+  productReviews ProductReview[]
+  sellerReview   SellerReview?
+
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@index([checkoutId])
+  @@index([status, shipDeadline])
+  @@index([status, autoCompleteAt])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id           String  @id @default(uuid())
+  orderId      String
+  productId    String?
+  offerId      String?
+  productName  String
+  productImage String?
+  listPrice    Int
+  unitPrice    Int // price actually paid (deal price when lower)
+  quantity     Int
+  weightGrams  Int
+  // What the buyer was promised at purchase time, used as evidence in claims.
+  productCondition String?
+  hasFlaws         Boolean?
+  flawNotes        String?
+
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  offer   Offer?         @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  review  ProductReview?
+
+  @@index([orderId])
+  @@index([productId])
+}
+
 model OrderStatusHistory {
   id        String   @id @default(uuid())
   orderId   String
   status    String
+  actor     String? // BUYER | SELLER | ADMIN | SYSTEM
   notes     String?
   createdAt DateTime @default(now())
 
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
+}
+
+// One row per payment-gateway attempt (Midtrans Snap) for a checkout.
+// providerOrderId is unique per attempt because Midtrans never accepts the same order_id twice.
+model PaymentTransaction {
+  id               String    @id @default(uuid())
+  checkoutId       String
+  provider         String
+  providerOrderId  String    @unique
+  amount           Int
+  status           String    @default("PENDING")
+  providerStatus   String?
+  paymentType      String?
+  snapToken        String?
+  redirectUrl      String?
+  expiresAt        DateTime?
+  paidAt           DateTime?
+  lastNotification Json?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  checkout Checkout @relation(fields: [checkoutId], references: [id], onDelete: Cascade)
+
+  @@index([checkoutId])
+  @@index([status])
+}
+
+model Case {
+  id                   String    @id @default(uuid())
+  orderId              String
+  type                 String // CANCEL | RETURN
+  // OPEN | ESCALATED | AWAITING_RETURN | RETURN_SHIPPED | RESOLVED | CLOSED
+  status               String    @default("OPEN")
+  reason               String
+  description          String
+  evidence             Json      @default("[]")
+  openedById           String
+  sellerDecision       String? // APPROVE | DECLINE | ACCEPT_RETURN | REFUND_NO_RETURN | REJECT
+  respondBy            DateTime?
+  turn                 String? // BUYER | SELLER while the chat is waiting on someone
+  turnDeadline         DateTime?
+  escalatedAt          DateTime?
+  returnCourier        String?
+  returnTrackingNumber String?
+  returnShipBy         DateTime?
+  returnShippedAt      DateTime?
+  returnDeliveredAt    DateTime?
+  returnReceivedAt     DateTime?
+  returnPostage        Int?
+  resolution           String? // FULL_REFUND | PARTIAL_REFUND | REJECTED | WITHDRAWN
+  refundAmount         Int?
+  resolutionNote       String?
+  resolvedById         String?
+  resolvedAt           DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  order    Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  messages CaseMessage[]
+
+  @@index([orderId])
+  @@index([status, respondBy])
+  @@index([status, turnDeadline])
+}
+
+model CaseMessage {
+  id          String   @id @default(uuid())
+  caseId      String
+  senderId    String?
+  senderRole  String // BUYER | SELLER | ADMIN | SYSTEM
+  body        String
+  attachments Json     @default("[]")
+  createdAt   DateTime @default(now())
+
+  case Case @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt])
+}
+
+model ProductReview {
+  id          String   @id @default(uuid())
+  orderId     String
+  orderItemId String   @unique
+  productId   String?
+  buyerId     String
+  sellerId    String
+  rating      Int
+  comment     String?
+  media       Json     @default("[]")
+  createdAt   DateTime @default(now())
+
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  product   Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  buyer     User      @relation("ProductReviewBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@index([sellerId, createdAt])
+}
+
+model SellerReview {
+  id        String   @id @default(uuid())
+  orderId   String   @unique
+  buyerId   String
+  sellerId  String
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  order  Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  buyer  User  @relation("SellerReviewBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller User  @relation("SellerReviewSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId, createdAt])
+}
+
+// Append-only ledger. A balance is the sum of amount per (userId, bucket).
+model WalletTransaction {
+  id             String   @id @default(uuid())
+  userId         String
+  bucket         String // EARNINGS | REFUND
+  // ORDER_RELEASE | REFUND_CREDIT | RETURN_POSTAGE | WITHDRAWAL | WITHDRAWAL_FEE | WITHDRAWAL_REVERSAL | ADJUSTMENT
+  type           String
+  amount         Int // signed
+  orderId        String?
+  caseId         String?
+  withdrawalId   String?
+  note           String?
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, bucket, createdAt])
+  @@index([orderId])
+}
+
+model Withdrawal {
+  id            String    @id @default(uuid())
+  userId        String
+  bucket        String // EARNINGS | REFUND
+  amount        Int // debited from the balance
+  fee           Int
+  netAmount     Int // transferred to the bank account
+  status        String    @default("PENDING") // PENDING | PAID | REJECTED
+  bankName      String
+  accountNumber String
+  accountHolder String
+  proofUrl      String?
+  rejectReason  String?
+  processedById String?
+  processedAt   DateTime?
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String   @default("GENERAL")
+  title     String
+  message   String
+  link      String?
+  data      Json?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model ListingReport {
+  id         String   @id @default(uuid())
+  productId  String
+  reporterId String
+  reason     String
+  details    String?
+  status     String   @default("OPEN") // OPEN | DISMISSED | ACTIONED
+  createdAt  DateTime @default(now())
+
+  product  Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  reporter User    @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, reporterId])
+  @@index([status, createdAt])
+}
+
+model PlatformSetting {
+  id                Int      @id @default(1)
+  commissionPercent Float    @default(5)
+  withdrawalFee     Int      @default(5000)
+  minWithdrawal     Int      @default(50000)
+  enabledCouriers   String[] @default(["jne", "jnt", "sicepat", "anteraja", "pos", "tiki"])
+  holidays          String[] @default([]) // YYYY-MM-DD, skipped by business-day deadlines
+  updatedAt         DateTime @updatedAt
+}
+
+// Cached third-party lookups (shipping rates, destination ids) to save API quota.
+model ApiCache {
+  key       String   @id
+  value     Json
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model VoucherUsage {
+  id        String   @id @default(uuid())
+  voucherId String
+  orderId   String   @unique
+  userId    String
+  usedAt    DateTime @default(now())
+
+  voucher Voucher @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
 }

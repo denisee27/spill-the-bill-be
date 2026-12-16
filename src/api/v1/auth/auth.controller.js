@@ -15,7 +15,7 @@ export const makeAuthController = ({ authService }) => {
     try {
       const { tempToken, code } = req.body;
       if (!tempToken || !code) {
-        return res.status(400).json({ success: false, error: 'tempToken and code are required' });
+        return res.status(400).json({ success: false, error: 'Enter the 6-digit code from your authenticator.' });
       }
       const result = await authService.verifyAdminTwoFactor(tempToken, code);
       res.cookie('token', result.token, COOKIE_OPTIONS);
@@ -72,13 +72,13 @@ export const makeAuthController = ({ authService }) => {
       if (type === 'register') {
         const existing = await authService.checkEmailExists(email);
         if (existing) {
-          return res.status(409).json({ success: false, error: 'Email sudah terdaftar. Silakan login atau gunakan email lain.' });
+          return res.status(409).json({ success: false, error: 'This email is already registered. Log in or use a different email.' });
         }
       }
 
       const code = generateOtp();
       await saveOtp(email, code);
-      await sendOtpEmail({ to: email, code });
+      await sendOtpEmail({ to: email, code, purpose: type === 'register' ? 'register' : 'reset' });
       return res.json({ success: true, data: { message: 'Verification code sent' } });
     } catch (err) {
       next(err);
@@ -88,7 +88,7 @@ export const makeAuthController = ({ authService }) => {
   const verifyOtp = async (req, res, next) => {
     try {
       const { email, otp } = req.body;
-      if (!email || !otp) return res.status(400).json({ success: false, error: 'Email and OTP are required' });
+      if (!email || !otp) return res.status(400).json({ success: false, error: 'Enter your email and the verification code.' });
       const valid = await checkOtp(email, otp);
       if (!valid) return res.status(400).json({ success: false, error: 'Invalid or expired verification code' });
       return res.json({ success: true, data: { verified: true } });

@@ -44,7 +44,7 @@ export const startMemberRenewalJob = (container) => {
     } catch (err) {
       logger.error({ err }, 'Member renewal job failed');
     }
-  });
+  }, { timezone: 'Asia/Jakarta' });
 
   logger.info('Member renewal job scheduled');
 };

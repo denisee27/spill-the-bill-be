@@ -1,14 +1,16 @@
-import { ConflictError, NotFoundError, UnauthorizedError } from '../errors/http-errors.js';
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from '../errors/http-errors.js';
 import { config } from '../../config/index.js';
+import { toSessionUser } from './account.service.js';
 
-export const makeAuthService = ({ userRepository, hashPassword, comparePassword, signToken, verifyToken }) => {
+export const makeAuthService = ({ userRepository, accountService, hashPassword, comparePassword, signToken, verifyToken }) => {
   const register = async ({ email, password, name, phone }) => {
     const existing = await userRepository.findByEmail(email);
-    if (existing) throw new ConflictError('Email already registered');
+    if (existing) throw new ConflictError('This email is already registered. Log in or use a different email.');
 
     const hashedPassword = await hashPassword(password);
     const user = await userRepository.create({
       email,
+      username: await accountService.generateUsername(name),
       password: hashedPassword,
       name,
       phone: phone ?? null,
@@ -20,14 +22,7 @@ export const makeAuthService = ({ userRepository, hashPassword, comparePassword,
 
     return {
       token,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        phone: user.phone,
-        role: user.role,
-        isMember: user.isMember,
-      },
+      user: toSessionUser(user),
     };
   };
 
@@ -37,6 +32,7 @@ export const makeAuthService = ({ userRepository, hashPassword, comparePassword,
 
     const valid = await comparePassword(password, user.password);
     if (!valid) throw new UnauthorizedError('Invalid email or password');
+    if (user.isSuspended) throw new ForbiddenError('Your account is suspended. Contact Spill the Bill support.');
 
     // Admin 2FA gate: if ADMIN_2FA_CODE is configured, require second factor
     if (user.role === 'ADMIN' && config.ADMIN_2FA_CODE) {
@@ -48,16 +44,7 @@ export const makeAuthService = ({ userRepository, hashPassword, comparePassword,
 
     return {
       token,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        phone: user.phone,
-        role: user.role,
-        isMember: user.isMember,
-        memberSince: user.memberSince,
-        memberExpiry: user.memberExpiry,
-      },
+      user: toSessionUser(user),
     };
   };
 
@@ -81,28 +68,20 @@ export const makeAuthService = ({ userRepository, hashPassword, comparePassword,
     const token = signToken({ id: user.id, role: user.role });
     return {
       token,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        phone: user.phone,
-        role: user.role,
-        isMember: user.isMember,
-        memberSince: user.memberSince,
-        memberExpiry: user.memberExpiry,
-      },
+      user: toSessionUser(user),
     };
   };
 
   const getMe = async (userId) => {
     const user = await userRepository.findById(userId);
     if (!user) throw new UnauthorizedError('User not found');
-    return user;
+    const effectiveIsMember = user.isMember && user.memberExpiry
+      ? new Date(user.memberExpiry) > new Date()
+      : user.isMember;
+    return toSessionUser({ ...user, isMember: effectiveIsMember });
   };
 
-  const updateProfile = async (userId, { phone }) => {
-    return userRepository.updatePhone(userId, phone?.trim() ?? null);
-  };
+  const updateProfile = (userId, input) => accountService.updateProfile(userId, input);
 
   const resetPassword = async ({ email, newPassword }) => {
     const user = await userRepository.findByEmail(email);

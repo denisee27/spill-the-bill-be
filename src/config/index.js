@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import dotenv from 'dotenv';
+import { midtransKeyProblem } from '../infra/payment/midtrans.js';
 
 dotenv.config();
 
@@ -31,6 +32,37 @@ const envSchema = z.object({
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   UPLOAD_DIR: z.string().default('./uploads'),
   SITE_URL: z.string().default('http://localhost:3000'),
+  // Midtrans — gateway is disabled (manual transfer only) when keys are empty.
+  // Notification signatures are verified with the server key; Midtrans has no separate signature key.
+  MIDTRANS_SERVER_KEY: z.string().default(''),
+  MIDTRANS_CLIENT_KEY: z.string().default(''),
+  MIDTRANS_IS_PRODUCTION: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  // Comma-separated Snap enabled_payments. other_qris = universal QRIS.
+  MIDTRANS_ENABLED_PAYMENTS: z.string().default('other_qris'),
+  // Optional per-transaction notification URL override (e.g. an ngrok URL in development).
+  MIDTRANS_NOTIFICATION_URL: z.string().url().optional().or(z.literal('')),
+  // Legacy modules kept in the code but switched off for the marketplace.
+  FEATURE_JASTIP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  FEATURE_MEMBERSHIP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  FEATURE_VOUCHERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  // Run cron jobs in this process (set false on extra instances).
+  JOBS_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  FFMPEG_PATH: z.string().default('ffmpeg'),
+  FFPROBE_PATH: z.string().default('ffprobe'),
+  // Courier tracking lookups per run (every 2 hours). Free RajaOngkir plan ≈ 100 hits/day.
+  RATE_LIMIT_PER_15MIN: z.coerce.number().int().min(50).default(1000),
+  TRACKING_BATCH_SIZE: z.coerce.number().int().min(0).max(100).default(5),
+  // Self-hosted Umami analytics (optional) for the superadmin traffic panel.
+  UMAMI_URL: z.string().optional().transform((v) => (v ? v.replace(/\/+$/, '') : v)),
+  UMAMI_WEBSITE_ID: z.string().optional(),
+  UMAMI_API_KEY: z.string().optional(),
+  UMAMI_USERNAME: z.string().optional(),
+  UMAMI_PASSWORD: z.string().optional(),
+  // Umami Cloud free plan has no API: embed the website's public Share URL in the admin dashboard instead.
+  UMAMI_SHARE_URL: z.string().url().optional().or(z.literal('')),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -40,4 +72,14 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const config = parsed.data;
+const midtransProblem = midtransKeyProblem({
+  serverKey: parsed.data.MIDTRANS_SERVER_KEY,
+  clientKey: parsed.data.MIDTRANS_CLIENT_KEY,
+  isProduction: parsed.data.MIDTRANS_IS_PRODUCTION,
+});
+
+export const config = {
+  ...parsed.data,
+  MIDTRANS_ENABLED: midtransProblem === null,
+  MIDTRANS_DISABLED_REASON: midtransProblem,
+};
